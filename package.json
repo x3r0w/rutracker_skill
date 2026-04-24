@@ -1,0 +1,8 @@
+{
+  "name": "rutracker-skill",
+  "version": "1.0.0",
+  "description": "Agentskills.io skill for searching TV series on Rutracker",
+  "dependencies": {
+    "rutracker-api": "^1.1.2"
+  }
+}
