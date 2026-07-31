@@ -1,6 +1,34 @@
+const fs = require('fs');
+const path = require('path');
 const axios = require('axios');
 const { URLSearchParams } = require('url');
 const RutrackerApi = require('rutracker-api');
+
+// Load .env from the skill root so scripts work without `source .env`.
+// Real environment variables always win over file values.
+function loadEnvFile() {
+  const envPath = path.join(__dirname, '..', '..', '.env');
+  let content;
+  try {
+    content = fs.readFileSync(envPath, 'utf8');
+  } catch {
+    return;
+  }
+  for (const line of content.split('\n')) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!match) continue;
+    const key = match[1];
+    let value = match[2];
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+loadEnvFile();
 
 const DEBUG = process.env.RUTRACKER_DEBUG === '1';
 const DEFAULT_USER_AGENT =
@@ -20,12 +48,16 @@ function isCloudflareChallenge(response) {
 
 function cloudflareError(response) {
   const ray = response.headers['cf-ray'] || 'unknown';
+  const hint = process.env.RUTRACKER_COOKIES
+    ? 'cf_clearance is expired, or does not match this User-Agent/IP — ' +
+      'copy fresh bb_session and cf_clearance from your browser and set ' +
+      'RUTRACKER_USER_AGENT to the exact UA of that browser.'
+    : 'Login by password cannot pass the challenge — set RUTRACKER_COOKIES ' +
+      '(bb_session and cf_clearance from your browser) and RUTRACKER_USER_AGENT ' +
+      'matching the browser the cookies were taken from.';
   return new Error(
     `Cloudflare challenge blocked the request to ${response.config.url} ` +
-      `(status ${response.status}, cf-ray ${ray}). ` +
-      'Login by password cannot pass the challenge — set RUTRACKER_COOKIES ' +
-      '(bb_session and cf_clearance from your browser) and RUTRACKER_USER_AGENT ' +
-      'matching the browser the cookies were taken from.'
+      `(status ${response.status}, cf-ray ${ray}). ${hint}`
   );
 }
 
@@ -113,8 +145,13 @@ async function loginWithPassword(pp, username, password) {
 }
 
 async function validateCookieSession(pp) {
+  // Validate against tracker.php, not index.php: the index is NOT behind
+  // Cloudflare (answers 200 without any cookies), so it can only prove the
+  // bb_session is alive. tracker.php is protected — a stale cf_clearance
+  // fails here first, with the interceptor's clear Cloudflare error,
+  // instead of blowing up later on the actual search/download request.
   const response = await axios({
-    url: `${pp.host}/forum/index.php`,
+    url: `${pp.host}/forum/tracker.php?nm=test`,
     method: 'GET',
     responseType: 'arraybuffer',
     headers: { Cookie: pp.cookie },
@@ -124,9 +161,9 @@ async function validateCookieSession(pp) {
   const html = Buffer.from(response.data).toString('latin1');
   if (!html.includes('logout: 1')) {
     throw new Error(
-      'RUTRACKER_COOKIES rejected: the session is not authorized ' +
-        '(cookies are missing, expired or copied incompletely). ' +
-        'Copy fresh bb_session and cf_clearance values from your browser.'
+      'RUTRACKER_COOKIES rejected: bb_session is not authorized ' +
+        '(expired or copied incompletely). ' +
+        'Copy a fresh bb_session value from your browser.'
     );
   }
   log('cookie session validated');

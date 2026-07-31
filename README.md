@@ -76,6 +76,11 @@ rutracker.org закрыт Cloudflare challenge, поэтому вход по л
 3. Запишите их в `RUTRACKER_COOKIES` в формате `bb_session=...; cf_clearance=...`
    и User-Agent того же браузера в `RUTRACKER_USER_AGENT`.
 
+Важно: `cf_clearance` живёт недолго (десятки минут) и привязан к IP и User-Agent.
+Если скрипт вдруг начал отвечать `Cloudflare challenge blocked the request` —
+просто скопируйте свежие куки из браузера ещё раз. Скрипты сами читают `.env`
+из корня скилла, экспортировать переменные в shell не нужно.
+
 Если скрипт отвечает ошибкой — перезапустите с `RUTRACKER_DEBUG=1`: в stderr будут
 статусы ответов и признаки челленджа Cloudflare.
 

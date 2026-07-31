@@ -20,10 +20,10 @@ compatibility: Requires Node.js >= 6. Requires RUTRACKER_COOKIES (bb_session + c
 ### Шаг 2 — Запустить скрипт
 
 ```bash
-RUTRACKER_COOKIES=$RUTRACKER_COOKIES RUTRACKER_USER_AGENT=$RUTRACKER_USER_AGENT node scripts/search.js "<query>"
+node scripts/search.js "<query>"
 ```
 
-Переменные окружения берутся из `.env` (см. раздел «Настройка учётных данных» в конце). При ошибке добавь `RUTRACKER_DEBUG=1` для лога запросов в stderr.
+Учётные данные скрипт подхватывает сам из `.env` в корне скилла (см. раздел «Настройка учётных данных» в конце) — экспортировать переменные вручную не нужно. При ошибке добавь `RUTRACKER_DEBUG=1` для лога запросов в stderr.
 
 Скрипт выводит JSON в stdout:
 ```json
@@ -149,7 +149,7 @@ rutracker.org закрыт Cloudflare challenge, поэтому основной
 
 1. Залогинься на rutracker.org в браузере.
 2. DevTools → Application → Cookies → скопируй `bb_session` и `cf_clearance`.
-3. Установи переменные окружения (можно через `.env`, см. `.env.example`):
+3. Пропиши их в `.env` в корне скилла (см. `.env.example`) — скрипты читают этот файл сами:
    - `RUTRACKER_COOKIES` — в формате `bb_session=...; cf_clearance=...`
    - `RUTRACKER_USER_AGENT` — User-Agent того же браузера (cf_clearance к нему привязан)
 
@@ -159,8 +159,8 @@ rutracker.org закрыт Cloudflare challenge, поэтому основной
 
 Если скрипт вернул `{"error": ...}`:
 
-- **"Cloudflare challenge blocked the request"** — запрос заблокирован Cloudflare; нужны свежие `RUTRACKER_COOKIES` + `RUTRACKER_USER_AGENT`.
-- **"RUTRACKER_COOKIES rejected"** — куки просрочены или скопированы не полностью; возьми свежие из браузера.
+- **"Cloudflare challenge blocked the request"** — `cf_clearance` просрочен (живёт недолго!) или не совпадает с IP/User-Agent; скопируй свежие `bb_session` + `cf_clearance` из браузера вместе с точным UA этого браузера.
+- **"bb_session is not authorized"** — `bb_session` просрочен или скопирован не полностью; возьми свежий из браузера.
 - **"no session cookie"** — логин/пароль действительно неверны.
 
 Для подробного лога перезапусти скрипт с `RUTRACKER_DEBUG=1` — в stderr выводится каждый HTTP-запрос: URL, статус, `cf-mitigated`, `cf-ray`. Это первое действие при любой непонятной ошибке.
