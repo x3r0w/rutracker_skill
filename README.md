@@ -17,7 +17,7 @@ https://docs.openclaw.ai/tools/clawhub#download-new-skills
 ```bash
 npm install
 cp .env.example .env
-# вписать в .env логин и пароль от rutracker.org
+# вписать в .env куки из браузера (см. раздел «Cloudflare» ниже)
 ```
 
 ## Скрипты
@@ -60,8 +60,24 @@ node scripts/track.js 5719299
 
 | Переменная | Описание |
 |---|---|
-| `RUTRACKER_USERNAME` | Логин на rutracker.org |
-| `RUTRACKER_PASSWORD` | Пароль на rutracker.org |
+| `RUTRACKER_COOKIES` | **Рекомендуется.** Куки из браузера: `bb_session=...; cf_clearance=...` |
+| `RUTRACKER_USER_AGENT` | User-Agent браузера, из которого взяты куки (cf_clearance привязан к нему) |
+| `RUTRACKER_USERNAME` | Логин на rutracker.org (запасной вариант) |
+| `RUTRACKER_PASSWORD` | Пароль на rutracker.org (запасной вариант) |
+| `RUTRACKER_DEBUG` | `1` — логировать каждый HTTP-запрос в stderr (статус, cf-mitigated, cf-ray) |
+
+## Cloudflare
+
+rutracker.org закрыт Cloudflare challenge, поэтому вход по логину/паролю из скрипта
+обычно блокируется (403, `cf-mitigated: challenge`). Рабочий способ — куки:
+
+1. Залогиньтесь на rutracker.org в браузере.
+2. DevTools → Application → Cookies → скопируйте `bb_session` и `cf_clearance`.
+3. Запишите их в `RUTRACKER_COOKIES` в формате `bb_session=...; cf_clearance=...`
+   и User-Agent того же браузера в `RUTRACKER_USER_AGENT`.
+
+Если скрипт отвечает ошибкой — перезапустите с `RUTRACKER_DEBUG=1`: в stderr будут
+статусы ответов и признаки челленджа Cloudflare.
 
 ## Требования
 

@@ -1,7 +1,7 @@
 ---
 name: rutracker-tv-search
 description: Search for TV series episodes and seasons on Rutracker, and download torrent files. Use when the user asks about available episodes, seasons, whether a new episode has been released, or wants to download a torrent. Активируй когда пользователь спрашивает о доступных сериях, сезонах, новых эпизодах сериала на Rutracker, или хочет скачать торрент-файл.
-compatibility: Requires Node.js >= 6. Requires RUTRACKER_USERNAME and RUTRACKER_PASSWORD environment variables set to valid Rutracker credentials.
+compatibility: Requires Node.js >= 6. Requires RUTRACKER_COOKIES (bb_session + cf_clearance from a browser session) or RUTRACKER_USERNAME and RUTRACKER_PASSWORD environment variables.
 ---
 
 ## Описание
@@ -20,8 +20,10 @@ compatibility: Requires Node.js >= 6. Requires RUTRACKER_USERNAME and RUTRACKER_
 ### Шаг 2 — Запустить скрипт
 
 ```bash
-RUTRACKER_USERNAME=$RUTRACKER_USERNAME RUTRACKER_PASSWORD=$RUTRACKER_PASSWORD node scripts/search.js "<query>"
+RUTRACKER_COOKIES=$RUTRACKER_COOKIES RUTRACKER_USER_AGENT=$RUTRACKER_USER_AGENT node scripts/search.js "<query>"
 ```
+
+Переменные окружения берутся из `.env` (см. раздел «Настройка учётных данных» в конце). При ошибке добавь `RUTRACKER_DEBUG=1` для лога запросов в stderr.
 
 Скрипт выводит JSON в stdout:
 ```json
@@ -143,4 +145,22 @@ node scripts/track.js <id>
 
 ## Настройка учётных данных
 
-Скрипт читает переменные окружения `RUTRACKER_USERNAME` и `RUTRACKER_PASSWORD`. Скопируй `.env.example` в `.env` и заполни реальными данными от аккаунта на rutracker.org.
+rutracker.org закрыт Cloudflare challenge, поэтому основной способ авторизации — куки из браузера:
+
+1. Залогинься на rutracker.org в браузере.
+2. DevTools → Application → Cookies → скопируй `bb_session` и `cf_clearance`.
+3. Установи переменные окружения (можно через `.env`, см. `.env.example`):
+   - `RUTRACKER_COOKIES` — в формате `bb_session=...; cf_clearance=...`
+   - `RUTRACKER_USER_AGENT` — User-Agent того же браузера (cf_clearance к нему привязан)
+
+Запасной вариант — `RUTRACKER_USERNAME` + `RUTRACKER_PASSWORD`, но он работает только если Cloudflare не челленджит IP.
+
+### Диагностика ошибок
+
+Если скрипт вернул `{"error": ...}`:
+
+- **"Cloudflare challenge blocked the request"** — запрос заблокирован Cloudflare; нужны свежие `RUTRACKER_COOKIES` + `RUTRACKER_USER_AGENT`.
+- **"RUTRACKER_COOKIES rejected"** — куки просрочены или скопированы не полностью; возьми свежие из браузера.
+- **"no session cookie"** — логин/пароль действительно неверны.
+
+Для подробного лога перезапусти скрипт с `RUTRACKER_DEBUG=1` — в stderr выводится каждый HTTP-запрос: URL, статус, `cf-mitigated`, `cf-ray`. Это первое действие при любой непонятной ошибке.

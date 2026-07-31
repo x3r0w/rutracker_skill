@@ -1,6 +1,4 @@
-const RutrackerApi = require('rutracker-api');
-const axios = require('axios');
-const { URLSearchParams } = require('url');
+const { createClient, authenticate } = require('./lib/session');
 
 const query = process.argv[2];
 if (!query) {
@@ -8,51 +6,9 @@ if (!query) {
   process.exit(1);
 }
 
-const username = process.env.RUTRACKER_USERNAME;
-const password = process.env.RUTRACKER_PASSWORD;
-if (!username || !password) {
-  console.log(JSON.stringify({ error: 'RUTRACKER_USERNAME and RUTRACKER_PASSWORD env variables are required' }));
-  process.exit(1);
-}
+const rutracker = createClient();
 
-const rutracker = new RutrackerApi();
-
-// The library defaults to http://, but rutracker.org redirects to https://
-// Patch URLs to avoid the redirect breaking login (which expects exactly a 302)
-const pp = rutracker.pageProvider;
-pp.host = 'https://rutracker.org';
-pp.loginUrl = 'https://rutracker.org/forum/login.php';
-pp.searchUrl = 'https://rutracker.org/forum/tracker.php';
-pp.threadUrl = 'https://rutracker.org/forum/viewtopic.php';
-pp.downloadUrl = 'https://rutracker.org/forum/dl.php';
-
-// The library only picks the first Set-Cookie header (bb_ssl), but the session
-// token is in the second (bb_session). Patch login to collect all cookies.
-pp.login = function (username, password) {
-  const body = new URLSearchParams();
-  body.append('login_username', username);
-  body.append('login_password', password);
-  body.append('login', 'Вход');
-
-  return axios({
-    url: this.loginUrl,
-    method: 'POST',
-    data: body.toString(),
-    maxRedirects: 0,
-    validateStatus: (status) => status === 302,
-  }).then((response) => {
-    const cookies = response.headers['set-cookie'];
-    if (!cookies || cookies.length === 0) throw new Error('No cookies returned');
-    this.cookie = cookies.map((c) => c.split(';')[0]).join('; ');
-    this.authorized = true;
-    return true;
-  }).catch(() => {
-    throw new Error('Incorrect username or password');
-  });
-};
-
-rutracker
-  .login({ username, password })
+authenticate(rutracker)
   .then(() => rutracker.search({ query, sort: 'seeds' }))
   .then((torrents) => {
     const results = torrents.map((t) => ({
